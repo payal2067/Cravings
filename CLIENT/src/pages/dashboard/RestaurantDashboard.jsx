@@ -1,17 +1,17 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import RestaurantOverview from "../../components/restaurantDashboard/RestaurantOverview";
-import RestaurantOrders from "../../components/restaurantDashboard/RestaurantOrders";
-import RestaurantSetting from "../../components/restaurantDashboard/RestaurantSetting";
 import RestaurantSidebar from "../../components/restaurantDashboard/RestaurantSidebar";
+import RestaurantOverview from "../../components/restaurantDashboard/RestaurantOverview";
+import RestaurantSetting from "../../components/restaurantDashboard/RestaurantSetting";
+import RestaurantOrders from "../../components/restaurantDashboard/RestaurantOrders";
 import RestaurantMenu from "../../components/restaurantDashboard/RestaurantMenu";
 
 const RestaurantDashboard = () => {
-  const { isLogin, role } = useAuth();
+  const { isLogin,role } = useAuth();
   const navigate = useNavigate();
   const active = useLocation().state?.activeTab;
-  const [activeTab, setActiveTab] = React.useState(active || "settings");
+  const [activeTab, setActiveTab] = React.useState(active || "menu");
 
   if (!isLogin || role !== "restaurant") {
     return (
@@ -45,7 +45,7 @@ const RestaurantDashboard = () => {
           {activeTab === "overview" && <RestaurantOverview />}
           {activeTab === "orders" && <RestaurantOrders />}
           {activeTab === "settings" && <RestaurantSetting />}
-              {activeTab === "menu" && <RestaurantMenu />}
+          {activeTab === "menu" && <RestaurantMenu />}
         </div>
       </div>
     </>
