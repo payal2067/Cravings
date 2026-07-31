@@ -4,7 +4,7 @@ import api from "../config/ApiConfig";
 import toast from "react-hot-toast";
 import Loader from "../components/Loader";
 import NoDataFound from "../components/NoDataFound";
-import defaultRestaurantImage from "../assets/Samplerestaurant.jpg";
+import defaultRestaurantImage from "../assets/Samplerestaurant.jpeg";
 
 const OrderNow = () => {
   const navigate = useNavigate();
