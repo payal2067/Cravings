@@ -1,222 +1,79 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import api from "../config/ApiConfig";
 import toast from "react-hot-toast";
 import Loader from "../components/Loader";
-import {
-  FaArrowLeft,
-  FaStar,
-  FaMapMarkerAlt,
-  FaClock,
-  FaPlus,
-} from "react-icons/fa";
+import { IoArrowBack } from "react-icons/io5";
+import { TbChefHat } from "react-icons/tb";
+import RestaurantHero from "../components/publicRestaurantDetails/RestaurantHero";
+import RestaurantInfoStrip from "../components/publicRestaurantDetails/RestaurantInfoStrip";
+import RestaurantAbout from "../components/publicRestaurantDetails/RestaurantAbout";
+import RestaurantGallery from "../components/publicRestaurantDetails/RestaurantGallery";
+import RestaurantContact from "../components/publicRestaurantDetails/RestaurantContact";
+import RestaurantSocialLinks from "../components/publicRestaurantDetails/RestaurantSocialLinks";
+import RestaurantMenu from "../components/publicRestaurantDetails/RestaurantMenu";
 
 const RestaurantDetailsPage = () => {
-  const navigate = useNavigate();
   const { restaurantId } = useParams();
+  const navigate = useNavigate();
 
-  const [restaurantDetails, setRestaurantDetails] = useState(null);
+  const [details, setDetails] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchRestaurantDetails = async () => {
-    try {
-      setIsLoading(true);
-
-      const response = await api.get(
-        `/public/restaurant-detail/${restaurantId}`
-      );
-
-      setRestaurantDetails(response.data.data);
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message ||
-          "Failed to load restaurant details."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchRestaurantDetails();
+    const fetchDetails = async () => {
+      try {
+        setIsLoading(true);
+        const res = await api.get(`/public/restaurant-detail/${restaurantId}`);
+        setDetails(res.data.data);
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message ||
+            "Failed to load restaurant details. Please try again.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchDetails();
   }, [restaurantId]);
 
-  if (isLoading) {
-    return <Loader height="100vh" width="100%" />;
-  }
+  if (isLoading) return <Loader height="100vh" width="100%" />;
 
-  if (!restaurantDetails) {
+  if (!details || !details.restaurantId) {
     return (
-      <div className="container py-5 text-center">
-        <h3>Restaurant Not Found</h3>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-(--color-base-content)">
+        <TbChefHat className="text-6xl text-(--color-secondary)" />
+        <p className="text-lg font-semibold">Restaurant not found.</p>
+        <button
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 px-4 py-2 bg-(--color-primary) text-(--color-primary-content) rounded-lg text-sm"
+        >
+          <IoArrowBack /> Go Back
+        </button>
       </div>
     );
   }
 
-  const restaurant = restaurantDetails.restaurantId;
-  const menuItems = restaurantDetails.menuItems || [];
+  const restaurant = details.restaurantId;
 
   return (
-    <div
-      className="container-fluid py-4 bg-(--color-base-200)"
-      style={{
-        background: "#f8f3ed",
-        minHeight: "100vh",
-      }}
-    >
-      {/* Back Button */}
+    <div className="min-h-screen bg-(--color-base-200)">
+      <RestaurantHero restaurant={restaurant} onBack={() => navigate(-1)} />
+      <RestaurantInfoStrip restaurant={restaurant} />
 
-      <button
-        className="btn btn-outline-dark mb-4 flex justify-center items-center text-(--color-primary) px-28 text-xl"
-        onClick={() => navigate(-1)}
-      >
-        <FaArrowLeft className="me-2" />
-        Back to Restaurants
-      </button>
-
-      {/* Restaurant Header */}
-
-      <div className="card border-0 shadow-md mb-5 px-40   ">
-        <div className="row flex gap-10">
-
-          <div className="col-lg-3 col-md-4 mb-3">
-
-            <img
-              src={
-                restaurant?.coverImage?.url ||
-                "https://placehold.co/500x300"
-              }
-              alt={restaurant?.restaurantName}
-              className="img-fluid rounded"
-              style={{
-                width: "80%",
-                height: "150px",
-                objectFit: "cover",
-              }}
-            />
-
-          </div>
-
-          <div className="col-lg-9 col-md-8">
-
-            <h2 className="fw-bold text-2xl ">
-              {restaurant?.restaurantName}
-            </h2>
-
-            <div className="mt-3">
-
-              <p className="mb-2 flex ">
-                <FaStar className="text-warning me-2 " />
-                {restaurant?.rating || 0}
-                {" "}
-                ({restaurant?.reviews || 0} Reviews)
-              </p>
-
-              <p className="mb-2 flex">
-                {Array.isArray(restaurant?.cuisine)
-                  ? restaurant.cuisine.join(", ")
-                  : restaurant?.cuisine}
-              </p>
-
-              <p className="mb-2 flex">
-                <FaMapMarkerAlt className="me-2" />
-                {restaurant?.address},
-                {" "}
-                {restaurant?.city}
-              </p>
-
-              <p className="flex">
-                <FaClock className="me-2 " />
-                {restaurant?.openingTime}
-                {" - "}
-                {restaurant?.closingTime}
-              </p>
-
-            </div>
-
-          </div>
-
+      <div className="max-w-7xl mx-auto px-5 md:px-10 py-6 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
+        {/* Left sidebar */}
+        <div className="space-y-4">
+          <RestaurantAbout description={restaurant.description} />
+          <RestaurantGallery images={restaurant.restaurantImage} />
+          <RestaurantContact restaurant={restaurant} />
+          <RestaurantSocialLinks socialMediaLinks={restaurant.socialMediaLinks} />
         </div>
+
+        {/* Right: Menu */}
+        <RestaurantMenu menuItems={details.menuItems} />
       </div>
-
-      {/* Menu */}
-
-      <h3 className="fw-bold mb-4 text-2xl ">Menu</h3>
-
-      {menuItems.length === 0 ? (
-        <div className="alert alert-warning">
-          No menu available.
-        </div>
-      ) : (
-        menuItems.map((item) => (
-          <div
-            className="card shadow-sm border-0 mb-4 "
-            key={item._id}
-          >
-            <div className="row align-items-center p-3">
-
-              <div className="col-lg-2 col-md-3">
-
-                <img
-                  src={
-                    item?.image?.url ||
-                    item?.menuImage?.url ||
-                    "https://placehold.co/150"
-                  }
-                  alt={item.itemName}
-                  className="img-fluid rounded"
-                  style={{
-                    width: "120px",
-                    height: "120px",
-                    objectFit: "cover",
-                  }}
-                />
-
-              </div>
-
-              <div className="col-lg-8 col-md-6">
-
-                <div className="d-flex align-items-center mb-2">
-
-                  <h5 className="fw-bold me-3">
-                    {item.itemName}
-                  </h5>
-
-                  <span
-                    className={`badge ${
-                      item.category === "Veg"
-                        ? "bg-success"
-                        : "bg-danger"
-                    }`}
-                  >
-                    {item.category}
-                  </span>
-
-                </div>
-
-                <p className="text-muted">
-                  {item.description}
-                </p>
-
-              </div>
-
-              <div className="col-lg-2 col-md-3 text-end">
-
-                <h4 className="text-danger">
-                  ₹{item.price}
-                </h4>
-
-                <button className="btn btn-warning text-white">
-                  <FaPlus className="me-2" />
-                  Add
-                </button>
-
-              </div>
-
-            </div>
-          </div>
-        ))
-      )}
     </div>
   );
 };
