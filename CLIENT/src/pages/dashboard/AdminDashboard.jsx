@@ -38,7 +38,7 @@ const AdminDashboard = () => {
         <div className="w-3/17 bg-(--color-base-200) p-4 rounded-lg shadow-md h-full">
           <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
         </div>
-        <div className="w-14/17 bg-(--color-base-100) p-4 rounded-lg shadow-md h-full">
+        <div className="w-14/17 bg-(--color-base-100) p-4 rounded-lg shadow-md h-full overflow-hidden">
           {activeTab === "overview" && <AdminOverview />}
           {activeTab === "orders" && <AdminOrders />}
           {activeTab === "settings" && <AdminSetting />}

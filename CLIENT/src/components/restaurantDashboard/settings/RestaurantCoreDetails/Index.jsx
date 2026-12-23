@@ -1,4 +1,3 @@
-import React from "react";
 import RestaurantAdress from "./RestaurantAdress";
 import RestaurantBankingAndDocument from "./RestaurantBankingDocument";
 import RestaurantSocialMediaLinks from "./RestaurantSocialMediaLinks";

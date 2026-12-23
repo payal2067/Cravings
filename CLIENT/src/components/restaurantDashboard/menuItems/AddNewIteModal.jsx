@@ -136,7 +136,7 @@ const AddNewItemModal = ({ isOpen, onClose, onActionSuccess }) => {
           <main>
             <form className=" space-y-4">
               <div className="grid grid-cols-3 gap-4">
-                <div className=" flex justify-center items-center">
+                <div className="flex flex-col justify-center items-center gap-2">
                   <div className="h-52 w-52 mx-auto border-2 border-(--color-primary) rounded overflow-hidden">
                     {previewImage ? (
                       <img
@@ -154,14 +154,37 @@ const AddNewItemModal = ({ isOpen, onClose, onActionSuccess }) => {
                       </label>
                     )}
                   </div>
+                  {previewImage && (
+                    <div className="flex gap-2">
+                      <label
+                        htmlFor="itemImage"
+                        className="cursor-pointer text-xs font-medium px-3 py-1 rounded border border-(--color-primary) text-(--color-primary) hover:bg-(--color-primary) hover:text-(--color-primary-content) transition"
+                      >
+                        Change
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setItemImage(null);
+                          setPreviewImage(null);
+                        }}
+                        className="text-xs font-medium px-3 py-1 rounded border border-(--color-error) text-(--color-error) hover:bg-(--color-error) hover:text-white transition"
+                      >
+                        Delete Image
+                      </button>
+                    </div>
+                  )}
                   <input
                     type="file"
                     id="itemImage"
                     name="itemImage"
+                    accept="image/*"
                     onChange={(e) => {
-                      const file = e.target.files[0];
+                      const file = e.target.files?.[0];
+                      if (!file) return;
                       setItemImage(file);
                       setPreviewImage(URL.createObjectURL(file));
+                      e.target.value = "";
                     }}
                     className="hidden"
                   />

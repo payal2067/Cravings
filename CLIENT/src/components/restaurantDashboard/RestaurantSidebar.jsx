@@ -1,4 +1,3 @@
-import React from "react";
 import { MdDashboard } from "react-icons/md";
 import { FaShoppingCart } from "react-icons/fa";
 import { MdMenuBook } from "react-icons/md";

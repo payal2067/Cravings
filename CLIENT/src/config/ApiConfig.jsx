@@ -5,4 +5,20 @@ const api = axios.create({
   withCredentials: true,
 });
 
+api.interceptors.request.use((config) => {
+  try {
+    const stored = sessionStorage.getItem("cravingUser");
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed?.userType) {
+        config.headers = config.headers || {};
+        config.headers["x-user-role"] = parsed.userType;
+      }
+    }
+  } catch {
+    // Ignore malformed sessionStorage data
+  }
+  return config;
+});
+
 export default api;

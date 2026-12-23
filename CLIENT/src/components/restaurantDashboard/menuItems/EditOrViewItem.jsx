@@ -65,7 +65,11 @@ const EditOrViewItem = ({
   const [previewImage, setPreviewImage] = useState(
     selectedItem?.image?.url || null,
   );
+  const [hasSavedImage, setHasSavedImage] = useState(
+    Boolean(selectedItem?.image?.url),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeletingImage, setIsDeletingImage] = useState(false);
 
   const modalTitle = useMemo(
     () => (isViewMode ? "View Menu Item" : "Edit Menu Item"),
@@ -126,6 +130,42 @@ const EditOrViewItem = ({
     }
   };
 
+  const handleDeleteImage = async () => {
+    // If user only picked a local file that isn't saved yet, just discard it
+    if (itemImage) {
+      setItemImage(null);
+      setPreviewImage(hasSavedImage ? selectedItem?.image?.url || null : null);
+      return;
+    }
+
+    if (!selectedItem?._id || !hasSavedImage) return;
+
+    const confirmed = window.confirm("Delete this menu item's image?");
+    if (!confirmed) return;
+
+    try {
+      setIsDeletingImage(true);
+      const response = await api.delete(
+        `/restaurant/menu-item/${selectedItem._id}/image`,
+      );
+      setPreviewImage(null);
+      setHasSavedImage(false);
+      toast.success(
+        response.data?.message || "Menu item image deleted successfully",
+      );
+      if (onActionSuccess) {
+        await onActionSuccess();
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          "Unable to delete item image. Please try again.",
+      );
+    } finally {
+      setIsDeletingImage(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -144,34 +184,58 @@ const EditOrViewItem = ({
 
         <main className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="text-center">
-              <div className="h-52 w-52 mx-auto border-2 border-(--color-primary) rounded overflow-hidden">
-                {previewImage && (
+            <div className="text-center space-y-2">
+              <div className="h-52 w-52 mx-auto border-2 border-(--color-primary) rounded overflow-hidden flex items-center justify-center bg-(--color-base-200)">
+                {previewImage ? (
                   <img
                     src={previewImage}
                     alt="Preview"
                     className="h-full w-full object-cover"
                   />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-(--color-secondary) p-4 text-xs">
+                    <FaRegFileImage size={32} className="mb-2 opacity-50" />
+                    <span>No image uploaded</span>
+                  </div>
                 )}
               </div>
               {!isViewMode && (
-                <>
-                  <label htmlFor="editItemImage" className="cursor-pointer">
-                    Click to Change Image
+                <div className="flex flex-wrap justify-center gap-2">
+                  <label
+                    htmlFor="editItemImage"
+                    className="cursor-pointer inline-block text-xs font-medium px-3 py-1.5 rounded border border-(--color-primary) text-(--color-primary) hover:bg-(--color-primary) hover:text-(--color-primary-content) transition"
+                  >
+                    {previewImage ? "Change Image" : "Upload Image"}
                   </label>
+                  {(itemImage || hasSavedImage) && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteImage}
+                      disabled={isDeletingImage || isSubmitting}
+                      className="text-xs font-medium px-3 py-1.5 rounded border border-(--color-error) text-(--color-error) hover:bg-(--color-error) hover:text-white transition disabled:opacity-50"
+                    >
+                      {isDeletingImage
+                        ? "Deleting..."
+                        : itemImage
+                          ? "Remove Selected"
+                          : "Delete Image"}
+                    </button>
+                  )}
                   <input
                     type="file"
                     id="editItemImage"
                     name="itemImage"
+                    accept="image/*"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
                       setItemImage(file);
                       setPreviewImage(URL.createObjectURL(file));
+                      e.target.value = "";
                     }}
                   />
-                </>
+                </div>
               )}
             </div>
 

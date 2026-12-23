@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-import { MdEdit } from "react-icons/md";
+import { useState } from "react";
 import api from "../../../../config/ApiConfig";
 import toast from "react-hot-toast";
 

@@ -9,6 +9,7 @@ import EditOrViewItem from "./menuItems/EditOrViewItem";
 import api from "../../config/ApiConfig";
 import toast from "react-hot-toast";
 import Loader from "../Loader";
+import defaultRestaurantImage from "../../assets/Samplerestaurant.jpeg";
 
 const statusChipStyles = {
   available: "bg-green-100 text-green-700 border border-green-300",
@@ -119,8 +120,11 @@ const RestaurantMenu = () => {
                     <div className="col-span-2 flex items-center gap-4">
                       <div>
                         <img
-                          src={item.image.url}
+                          src={item.image?.url || defaultRestaurantImage}
                           alt={item.itemName}
+                          onError={(e) => {
+                            e.currentTarget.src = defaultRestaurantImage;
+                          }}
                           className="w-16 h-16 object-cover rounded"
                         />
                       </div>

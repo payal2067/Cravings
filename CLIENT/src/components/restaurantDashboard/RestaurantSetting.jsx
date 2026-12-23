@@ -1,16 +1,16 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import api from "../../config/ApiConfig";
 import toast from "react-hot-toast";
 import { RiLoader4Fill } from "react-icons/ri";
 import { useAuth } from "../../context/AuthContext";
 import CoreDetails from "./settings/RestaurantCoreDetails/Index";
-import Information from "./settings/RestaurantInformation/Index";
+import Information from "./settings/restaurantInformation/Index";
 import RestaurantPhotos from "./settings/RestaurantPhotos";
 import Loader from "../../components/Loader";
-import { IoMdHammer } from "react-icons/io";
 
 const RestaurantSetting = () => {
   const { user } = useAuth();
+  const userId = user?._id;
   const Tabs = [
     { id: "information", label: "Information" },
     { id: "coreDetails", label: "Core Details" },
@@ -25,18 +25,15 @@ const RestaurantSetting = () => {
 
   //Load Restaurant Data
   const [isLoadingRestaurant, setIsLoadingRestaurant] = useState(false);
-  const [loadingRestaurantError, setLoadingRestaurantError] = useState(null);
-  const [restaurantData, setRestaurantData] = useState();
 
-  const fetchRestaurantData = async () => {
+  const fetchRestaurantData = useCallback(async () => {
     try {
       setIsLoadingRestaurant(true);
       setIsLoadingResturantOpen(true);
 
       const res = await api.get(
-        `/restaurant/get-resturant-data?id=${user._id}`,
+        `/restaurant/get-resturant-data?id=${userId}`,
       );
-      setRestaurantData(res.data.data);
       sessionStorage.setItem(
         "cravingRestaurant",
         JSON.stringify(res.data.data),
@@ -49,15 +46,11 @@ const RestaurantSetting = () => {
         error.response?.data?.message ||
           "Unknown error occurred fetching restaurant. Please try again.",
       );
-      setLoadingRestaurantError(
-        error.response?.data?.message ||
-          "Unknown error occurred fetching restaurant. Please try again.",
-      );
     } finally {
       setIsLoadingRestaurant(false);
       setIsLoadingResturantOpen(false);
     }
-  };
+  }, [userId]);
 
   const handleRestaurantOpen = async () => {
     try {
@@ -67,7 +60,6 @@ const RestaurantSetting = () => {
         `/restaurant/change-open-status/${!isRestaurantOpen}?id=${user._id}`,
       );
       setIsRestaurantOpen(res.data.data.isOpen);
-      setRestaurantData(res.data.data);
       sessionStorage.setItem(
         "cravingRestaurant",
         JSON.stringify(res.data.data),
@@ -86,10 +78,15 @@ const RestaurantSetting = () => {
   };
 
   useEffect(() => {
-    if (user?._id) {
-      fetchRestaurantData();
-    }
-  }, [user]);
+    if (!userId) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) fetchRestaurantData();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, fetchRestaurantData]);
 
   return (
     <>

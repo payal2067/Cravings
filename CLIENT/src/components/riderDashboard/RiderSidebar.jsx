@@ -1,16 +1,18 @@
-import React from "react";
 import { MdDashboard } from "react-icons/md";
-import { FaShoppingCart } from "react-icons/fa";
-import { MdFavoriteBorder } from "react-icons/md";
+import { FaMotorcycle } from "react-icons/fa";
 import { IoMdSettings } from "react-icons/io";
 
 const RiderSidebar = ({ activeTab, setActiveTab }) => {
   const mainTabs = [
     { name: "Overview", value: "overview", icon: <MdDashboard /> },
-    { name: "Orders", value: "orders", icon: <FaShoppingCart /> },
+    { name: "Deliveries", value: "orders", icon: <FaMotorcycle /> },
   ];
 
-  const settingsTab = { name: "Settings", value: "settings", icon: <IoMdSettings /> };
+  const settingsTab = {
+    name: "Settings",
+    value: "settings",
+    icon: <IoMdSettings />,
+  };
 
   const renderTab = (tab) => (
     <li
@@ -27,16 +29,14 @@ const RiderSidebar = ({ activeTab, setActiveTab }) => {
   );
 
   return (
-    <>
-      <div className="h-full flex flex-col">
-        <ul className="space-y-4 flex-1">
-          {mainTabs.map((tab) => renderTab(tab))}
-        </ul>
-        <ul className="space-y-4 border-t border-(--color-secondary) py-2">
-          {renderTab(settingsTab)}
-        </ul>
-      </div>
-    </>
+    <div className="h-full flex flex-col">
+      <ul className="space-y-4 flex-1">
+        {mainTabs.map((tab) => renderTab(tab))}
+      </ul>
+      <ul className="space-y-4 border-t border-(--color-secondary) py-2">
+        {renderTab(settingsTab)}
+      </ul>
+    </div>
   );
 };
 
