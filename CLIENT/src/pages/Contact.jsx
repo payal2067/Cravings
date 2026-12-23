@@ -1,7 +1,5 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import { FaPhoneAlt, FaEnvelope, FaMapMarkerAlt } from "react-icons/fa";
-import contactBg from "../assets/images/contactPage.jpg";
 import api from "../config/ApiConfig";
 
 const Contact = () => {

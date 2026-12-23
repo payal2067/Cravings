@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../config/ApiConfig";
@@ -11,8 +11,6 @@ const Register = () => {
     fullName: "",
     email: "",
     phone: "",
-    gender: "",
-    dob: "",
     password: "",
     confirmPassword: "",
     agreeTerms: false,
@@ -42,8 +40,6 @@ const Register = () => {
     if (!data.fullName.trim()) newErrors.fullName = "Full name is required";
     if (!data.email.trim()) newErrors.email = "Email is required";
     if (!data.phone.trim()) newErrors.phone = "Phone number is required";
-    if (!data.gender) newErrors.gender = "Gender is required";
-    if (!data.dob) newErrors.dob = "Date of birth is required";
     if (!data.password || data.password.length < 6)
       newErrors.password = "Password must be at least 6 characters";
     if (!data.confirmPassword)
@@ -67,8 +63,6 @@ const Register = () => {
       setLoading(false);
       return;
     }
-
-    console.log("Form submitted:", formData);
 
     try {
       const res = await api.post("/auth/register", {
@@ -190,50 +184,6 @@ const Register = () => {
                 {errors.phone}
               </span>
             )}
-          </div>
-
-          {/* Gender & Date of Birth */}
-          <div className="mb-4 grid grid-cols-2 gap-4">
-            <div>
-              <select
-                name="gender"
-                value={formData.gender}
-                onChange={handleInputChange}
-                className={`w-full px-3 py-2 border rounded-md text-sm text-(--color-neutral) focus:outline-none focus:ring-2 focus:ring-(--color-primary) ${
-                  errors.gender
-                    ? "border-(--color-error) border-2"
-                    : "border-(--color-base-300)"
-                }`}
-              >
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-              {errors.gender && (
-                <span className="text-(--color-error) text-xs mt-1 block">
-                  {errors.gender}
-                </span>
-              )}
-            </div>
-            <div>
-              <input
-                type="date"
-                name="dob"
-                value={formData.dob}
-                onChange={handleInputChange}
-                className={`w-full px-3 py-2 border rounded-md text-sm text-(--color-neutral) focus:outline-none focus:ring-2 focus:ring-(--color-primary) ${
-                  errors.dob
-                    ? "border-(--color-error) border-2"
-                    : "border-(--color-base-300)"
-                }`}
-              />
-              {errors.dob && (
-                <span className="text-(--color-error) text-xs mt-1 block">
-                  {errors.dob}
-                </span>
-              )}
-            </div>
           </div>
 
           {/* Password */}

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../config/ApiConfig";
 import toast from "react-hot-toast";
 import Loader from "../components/Loader";
-import { IoArrowBack } from "react-icons/io5";
+import { IoArrowBack, IoCartOutline } from "react-icons/io5";
 import { TbChefHat } from "react-icons/tb";
+import { useAuth } from "../context/AuthContext";
 import RestaurantHero from "../components/publicRestaurantDetails/RestaurantHero";
 import RestaurantInfoStrip from "../components/publicRestaurantDetails/RestaurantInfoStrip";
 import RestaurantAbout from "../components/publicRestaurantDetails/RestaurantAbout";
@@ -16,6 +17,7 @@ import RestaurantMenu from "../components/publicRestaurantDetails/RestaurantMenu
 const RestaurantDetailsPage = () => {
   const { restaurantId } = useParams();
   const navigate = useNavigate();
+  const { cartItemCount, cartSubtotal, cart } = useAuth();
 
   const [details, setDetails] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -72,8 +74,36 @@ const RestaurantDetailsPage = () => {
         </div>
 
         {/* Right: Menu */}
-        <RestaurantMenu menuItems={details.menuItems} />
+        <RestaurantMenu restaurant={restaurant} menuItems={details.menuItems} />
       </div>
+
+      {/* Floating View Cart Bar */}
+      {cartItemCount > 0 && (
+        <div className="sticky bottom-4 z-30 max-w-2xl mx-auto px-4 pb-4">
+          <button
+            type="button"
+            onClick={() => navigate("/cart")}
+            className="w-full flex items-center justify-between bg-(--color-primary) text-(--color-primary-content) px-5 py-3.5 rounded-2xl shadow-xl hover:opacity-95 transition"
+          >
+            <div className="flex flex-col items-start text-left">
+              <span className="text-xs opacity-90">
+                {cartItemCount} item{cartItemCount !== 1 ? "s" : ""} • ₹
+                {cartSubtotal.toLocaleString("en-IN", {
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+              {cart.restaurantName && (
+                <span className="text-[11px] opacity-75 truncate max-w-[200px]">
+                  {cart.restaurantName}
+                </span>
+              )}
+            </div>
+            <span className="flex items-center gap-1.5 font-bold text-sm">
+              View Cart <IoCartOutline className="text-xl" />
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

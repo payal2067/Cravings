@@ -1,4 +1,3 @@
-import React from "react";
 import { useState } from "react";
 import { IoIosCloseCircleOutline } from "react-icons/io";
 import { LuLoaderCircle } from "react-icons/lu";
@@ -18,13 +17,15 @@ const ForgotPasswordModal = ({ open, onClose }) => {
   const [isOtpVerified, setIsOtpVerified] = useState(false);
 
   const handleCloseModal = () => {
-    onClose();
     setFormData({
       email: "",
       otp: "",
       newPassword: "",
       confirmNewPassword: "",
     });
+    setIsOtpSent(false);
+    setIsOtpVerified(false);
+    onClose();
   };
 
   const handleChange = (e) => {
@@ -34,27 +35,44 @@ const ForgotPasswordModal = ({ open, onClose }) => {
   const handleResetPassword = async () => {
     try {
       setIsLoading(true);
+      const email = formData.email.trim().toLowerCase();
+      const otp = formData.otp.trim();
+
       if (!isOtpSent) {
-        const res = await api.post("/auth/send-otp", formData);
+        if (!email) {
+          toast.error("Email is required");
+          return;
+        }
+        const res = await api.post("/auth/send-otp", { email });
         toast.success(res.data.message);
         setIsOtpSent(true);
-      }
-
-      if (isOtpSent && !isOtpVerified) {
-        const res = await api.post("/auth/verify-otp", formData);
+      } else if (!isOtpVerified) {
+        if (!otp) {
+          toast.error("Please enter the OTP");
+          return;
+        }
+        const res = await api.post("/auth/verify-otp", { email, otp });
         toast.success(res.data.message);
         setIsOtpVerified(true);
-      }
-      if (isOtpSent && isOtpVerified) {
-        const res = await api.post("/auth/reset-password", formData);
+      } else {
+        if (!formData.newPassword || formData.newPassword.length < 6) {
+          toast.error("Password must be at least 6 characters");
+          return;
+        }
+        if (formData.newPassword !== formData.confirmNewPassword) {
+          toast.error("Passwords do not match");
+          return;
+        }
+        const res = await api.post("/auth/reset-password", {
+          newPassword: formData.newPassword,
+        });
         toast.success(res.data.message);
-        setIsOtpVerified(true);
         handleCloseModal();
       }
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
-          "Unknown error occurred during registration. Please try again.",
+          "Something went wrong. Please try again.",
       );
     } finally {
       setIsLoading(false);
@@ -78,7 +96,7 @@ const ForgotPasswordModal = ({ open, onClose }) => {
             <div className="p-4">
               <div className="flex flex-col gap-2">
                 <label htmlFor="email" className="font-semibold">
-                  Your Registred Email
+                  Your Registered Email
                 </label>
                 <input
                   type="email"

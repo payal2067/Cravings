@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../config/ApiConfig";
 import toast from "react-hot-toast";
@@ -83,7 +83,13 @@ const OrderNow = () => {
   };
 
   useEffect(() => {
-    fetchRestaurants();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) fetchRestaurants();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredRestaurants = useMemo(() => {
@@ -132,7 +138,7 @@ const OrderNow = () => {
             Hungry? <span className="text-(--color-warning)">We've got you.</span>
           </h1>
           <p className="text-sm md:text-base text-white/75 mb-8 leading-relaxed">
-            Discover the best restaurants around you and get your favourite meal
+            Discover the best restaurants around you and get your favorite meal
             delivered fresh.
           </p>
 
@@ -214,8 +220,15 @@ const OrderNow = () => {
                 {/* Cover Image */}
                 <div className="relative w-full h-48 overflow-hidden bg-(--color-base-300)">
                   <img
-                    src={restaurant?.coverImage?.url || defaultRestaurantImage}
+                    src={
+                      restaurant?.coverImage?.url ||
+                      restaurant?.restaurantImage?.[0]?.url ||
+                      defaultRestaurantImage
+                    }
                     alt={restaurant.restaurantName}
+                    onError={(e) => {
+                      e.currentTarget.src = defaultRestaurantImage;
+                    }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />

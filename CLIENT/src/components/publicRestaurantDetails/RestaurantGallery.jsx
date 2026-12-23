@@ -1,7 +1,7 @@
- import React from "react";
 
 const RestaurantGallery = ({ images }) => {
-  if (!images?.length) return null;
+  const validImages = (images || []).filter((img) => img?.url);
+  if (!validImages.length) return null;
 
   return (
     <div className="bg-(--color-base-100) rounded-2xl p-4 shadow-sm">
@@ -9,7 +9,7 @@ const RestaurantGallery = ({ images }) => {
         Gallery
       </h2>
       <div className="grid grid-cols-2 gap-2">
-        {images.map((img, idx) => (
+        {validImages.map((img, idx) => (
           <img
             key={img.publicId || idx}
             src={img.url}

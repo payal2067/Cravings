@@ -1,21 +1,24 @@
-import React from "react";
 import { IoArrowBack, IoStar } from "react-icons/io5";
 import { restaurantTypeLabel } from "./helpers";
+import defaultRestaurantImage from "../../assets/Samplerestaurant.jpeg";
 
 const RestaurantHero = ({ restaurant, onBack }) => {
   const typeInfo = restaurantTypeLabel(restaurant.restaurantType);
+  const heroImage =
+    restaurant.coverImage?.url ||
+    restaurant.restaurantImage?.[0]?.url ||
+    defaultRestaurantImage;
 
   return (
     <div className="relative w-full h-72 md:h-96 overflow-hidden">
-      {restaurant.coverImage?.url ? (
-        <img
-          src={restaurant.coverImage.url}
-          alt={restaurant.restaurantName}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <div className="w-full h-full bg-gradient-to-br from-orange-700/80 to-neutral-700" />
-      )}
+      <img
+        src={heroImage}
+        alt={restaurant.restaurantName}
+        onError={(e) => {
+          e.currentTarget.src = defaultRestaurantImage;
+        }}
+        className="w-full h-full object-cover"
+      />
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
       {/* Back button */}

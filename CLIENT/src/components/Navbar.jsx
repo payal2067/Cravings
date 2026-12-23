@@ -1,4 +1,3 @@
-import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logoLight from "../assets/images/headerlogo.png";
 import { useAuth } from "../context/AuthContext";
@@ -8,8 +7,14 @@ import api from "../config/ApiConfig";
 import toast from "react-hot-toast";
 
 const Navbar = () => {
-  const { user, isLogin, role, setUser, setIsLogin, setRole, cartItemCount } =
-    useAuth();
+  const {
+    user,
+    isLogin,
+    role,
+    setUser,
+    cartItemCount,
+    clearCart,
+  } = useAuth();
   const navigate = useNavigate();
 
   const handleNavigate = () => {
@@ -28,13 +33,18 @@ const Navbar = () => {
 
   const handleLogout = async () => {
     try {
-      const res = await api.get("/auth/logout");
+      const res = await api.get(`/auth/logout${role ? `?role=${role}` : ""}`);
       toast.success(res.data.message);
 
       sessionStorage.removeItem("cravingUser");
+      sessionStorage.removeItem("cravingRestaurant");
+      sessionStorage.removeItem("RestaurantOpen");
+      sessionStorage.removeItem("cravingRider");
+      sessionStorage.removeItem("RiderAvailable");
+      if (role === "customer") {
+        clearCart();
+      }
       setUser(null);
-      setIsLogin(false);
-      setRole(null);
       navigate("/");
     } catch (error) {
       toast.error(
@@ -57,6 +67,8 @@ const Navbar = () => {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 relative">
               <button
+                type="button"
+                onClick={() => navigate("/cart")}
                 className="hover:scale-110 transition-transform duration-200"
                 title="Go to Cart"
               >
@@ -74,7 +86,7 @@ const Navbar = () => {
               onClick={handleNavigate}
             >
               <img
-                src={user?.photo.url}
+                src={user?.photo?.url}
                 alt={user?.fullName}
                 className="w-12 h-12 rounded-full object-cover object-top"
               />

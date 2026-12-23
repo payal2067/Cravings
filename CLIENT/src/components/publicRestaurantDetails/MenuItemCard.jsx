@@ -1,4 +1,3 @@
- import React from "react";
 import { MdOutlineRestaurantMenu } from "react-icons/md";
 import { IoCartOutline, IoStar } from "react-icons/io5";
 import {
@@ -7,10 +6,16 @@ import {
 } from "react-icons/io";
 
 import { foodTypeDot } from "./helpers";
+import { useAuth } from "../../context/AuthContext";
 
-const MenuItemCard = ({ item }) => {
+const MenuItemCard = ({ item, restaurant }) => {
+  const { cart, addToCart, updateCartItemQty } = useAuth();
   const isUnavailable = item.status === "unavailable";
-  const itemCount = 0; // Placeholder for item count in cart
+  const isSameRestaurant = cart?.restaurantId === restaurant?._id;
+  const cartEntry = isSameRestaurant
+    ? cart.items.find((entry) => entry.itemId === item._id)
+    : null;
+  const itemCount = cartEntry?.quantity || 0;
 
   return (
     <div
@@ -81,7 +86,7 @@ const MenuItemCard = ({ item }) => {
         </div>
         <p
           className="text-xs text-(--color-secondary) line-clamp-2 leading-relaxed"
-          title={item.description.length > 90 ? item.description : false}
+          title={item.description.length > 90 ? item.description : undefined}
         >
           {item.description.length > 90
             ? item.description.slice(0, 90) + "..."
@@ -94,20 +99,39 @@ const MenuItemCard = ({ item }) => {
 
           {itemCount > 0 ? (
             <div className="flex items-center border border-(--color-base-300) rounded-full divide-(--color-base-300) divide-x">
-              <button className="px-1.5 py-0.5  text-(--color-primary) rounded-l-full hover:bg-(--color-primary) hover:text-(--color-primary-content) transition">
+              <button
+                type="button"
+                onClick={() => updateCartItemQty(item._id, itemCount - 1)}
+                className="px-1.5 py-0.5 text-(--color-primary) rounded-l-full hover:bg-(--color-primary) hover:text-(--color-primary-content) transition"
+                aria-label="Decrease quantity"
+              >
                 <IoIosRemoveCircleOutline className="text-lg" />
               </button>
               <div className="text-(--color-primary) flex justify-center items-center text-sm font-semibold px-1.5 py-0.5">
                 {itemCount}
               </div>
-              <button className="px-1.5 py-0.5  text-(--color-primary) rounded-r-full hover:bg-(--color-primary) hover:text-(--color-primary-content) transition">
+              <button
+                type="button"
+                onClick={() => updateCartItemQty(item._id, itemCount + 1)}
+                className="px-1.5 py-0.5 text-(--color-primary) rounded-r-full hover:bg-(--color-primary) hover:text-(--color-primary-content) transition"
+                aria-label="Increase quantity"
+              >
                 <IoIosAddCircleOutline className="text-lg" />
               </button>
             </div>
           ) : (
-            <button className="text-sm font-bold px-2 py-1 rounded-full border border-(--color-primary) text-(--color-primary) flex items-center gap-1 hover:bg-(--color-primary) hover:text-(--color-primary-content) transition">
+            <button
+              type="button"
+              disabled={isUnavailable}
+              onClick={() => addToCart(restaurant, item)}
+              className={`text-sm font-bold px-2 py-1 rounded-full border border-(--color-primary) text-(--color-primary) flex items-center gap-1 transition ${
+                isUnavailable
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:bg-(--color-primary) hover:text-(--color-primary-content)"
+              }`}
+            >
               <IoCartOutline className="text-lg" />
-              Add to cart
+              {isUnavailable ? "Unavailable" : "Add to cart"}
             </button>
           )}
         </div>

@@ -1,4 +1,4 @@
- import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import bgImage1 from "../assets/images/home-1.jpg";
 import bgImage2 from "../assets/images/home-2.jpg";

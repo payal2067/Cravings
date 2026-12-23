@@ -1,4 +1,3 @@
-import React from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -14,6 +13,7 @@ import RiderDashboard from "./pages/dashboard/RiderDashboard";
 import Test from "./pages/Test";
 import OrderNow from "./pages/OrderNow";
 import RestaurantDetailsPage from "./pages/RestaurantDetailsPage";
+import Cart from "./components/Cart";
 const App = () => {
   return (
     <>
@@ -36,6 +36,7 @@ const App = () => {
           path="/restaurant-details/:restaurantId"
           element={<RestaurantDetailsPage />}
         />
+        <Route path="/cart" element={<Cart/>}/>
       </Routes>
       <Footer />
     </>

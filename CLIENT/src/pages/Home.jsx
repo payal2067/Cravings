@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { IoSearch, IoStar } from "react-icons/io5";
 import {
@@ -11,13 +11,13 @@ import {
 import CarouselComponent from "../components/CarouselComponent";
 import { useAuth } from "../context/AuthContext";
 import api from "../config/ApiConfig";
+import defaultRestaurantImage from "../assets/Samplerestaurant.jpeg";
 
 const Home = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [restaurants, setRestaurants] = useState([]);
-  const [filteredRestaurants, setFilteredRestaurants] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [loading, setLoading] = useState(true);
 
@@ -42,27 +42,28 @@ const Home = () => {
           name: restaurant.restaurantName,
           description:
             restaurant.description ||
-            `${restaurant.cuisineType} cuisine in ${restaurant.city}`,
-          rating: restaurant.rating || 0,
+            `${(restaurant.cuisineTypes || []).join(", ")} cuisine in ${restaurant.city || ""}`,
+          rating: restaurant.averageRating || 0,
           numReviews: restaurant.numReviews || 0,
           image:
-            restaurant.images?.[0]?.URL ||
-            "https://placehold.co/300x200?text=Restaurant",
-          cuisines: restaurant.cuisineType,
-          geolocation: restaurant.geolocation,
-          city: restaurant.city,
-          address: restaurant.address,
-          openingHours: restaurant.openingHours,
-          closingHours: restaurant.closingHours,
+            restaurant.coverImage?.url ||
+            restaurant.restaurantImage?.[0]?.url ||
+            defaultRestaurantImage,
+          cuisines: Array.isArray(restaurant.cuisineTypes)
+            ? restaurant.cuisineTypes
+            : [],
+          geolocation: restaurant.geoLocation,
+          city: restaurant.city || "",
+          address: restaurant.address || "",
+          openingHours: restaurant.servingHours?.openingTime,
+          closingHours: restaurant.servingHours?.closingTime,
         }));
 
         setRestaurants(formattedRestaurants);
-        setFilteredRestaurants(formattedRestaurants);
       } catch (error) {
         console.error("Error loading restaurants:", error);
         // Fallback to empty state on error
         setRestaurants([]);
-        setFilteredRestaurants([]);
       } finally {
         setLoading(false);
       }
@@ -72,18 +73,17 @@ const Home = () => {
   }, []);
 
   // Filter restaurants based on search and category
-  useEffect(() => {
+  const filteredRestaurants = useMemo(() => {
     let filtered = restaurants;
 
     // Filter by search query
     if (searchQuery) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (r) =>
-          r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          r.cuisines.some((c) =>
-            c.toLowerCase().includes(searchQuery.toLowerCase()),
-          ) ||
-          r.city.toLowerCase().includes(searchQuery.toLowerCase()),
+          (r.name || "").toLowerCase().includes(q) ||
+          (r.cuisines || []).some((c) => c.toLowerCase().includes(q)) ||
+          (r.city || "").toLowerCase().includes(q),
       );
     }
 
@@ -98,11 +98,13 @@ const Home = () => {
 
       const selectedCuisine = categoryMap[selectedCategory];
       filtered = filtered.filter((r) =>
-        r.cuisines.some((c) => c.toLowerCase().includes(selectedCuisine)),
+        (r.cuisines || []).some((c) =>
+          c.toLowerCase().includes(selectedCuisine),
+        ),
       );
     }
 
-    setFilteredRestaurants(filtered);
+    return filtered;
   }, [searchQuery, selectedCategory, restaurants]);
 
   return (
@@ -192,7 +194,7 @@ const Home = () => {
               {filteredRestaurants.map((restaurant) => (
                 <div
                   key={restaurant.id}
-                  onClick={() => navigate(`/restaurant-menu/${restaurant.id}`)}
+                  onClick={() => navigate(`/restaurant-details/${restaurant.id}`)}
                   className="flex flex-col bg-(--color-base-100) rounded-xl overflow-hidden shadow-md hover:shadow-xl transition cursor-pointer transform hover:scale-105"
                 >
                   {/* Restaurant Image */}
@@ -200,6 +202,9 @@ const Home = () => {
                     <img
                       src={restaurant.image}
                       alt={restaurant.name}
+                      onError={(e) => {
+                        e.currentTarget.src = defaultRestaurantImage;
+                      }}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-3 right-3 bg-(--color-primary) text-(--color-primary-content) px-3 py-1 rounded-full flex items-center gap-1 font-semibold text-sm">
@@ -219,7 +224,7 @@ const Home = () => {
 
                     {/* Cuisines */}
                     <div className="flex flex-wrap gap-2 mb-3">
-                      {(restaurant.cuisines || "").split(",").filter(Boolean).map((cuisine, idx) => (
+                      {(restaurant.cuisines || []).filter(Boolean).map((cuisine, idx) => (
                         <span
                           key={idx}
                           className="text-xs bg-(--color-base-300) text-(--color-base-content) px-2 py-1 rounded capitalize"
@@ -234,7 +239,7 @@ const Home = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/restaurant-menu/${restaurant.id}`);
+                          navigate(`/restaurant-details/${restaurant.id}`);
                         }}
                         className="w-full bg-(--color-primary) text-(--color-primary-content) px-4 py-2 rounded-lg font-semibold hover:opacity-90 transition"
                       >

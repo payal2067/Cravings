@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
@@ -8,7 +8,7 @@ import ForgotPasswordModal from "../components/commonModals/ForgotPasswordModal"
 
 const Login = () => {
   const navigate = useNavigate();
-  const { setUser, setIsLogin, setRole } = useAuth();
+  const { setUser } = useAuth();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -49,7 +49,6 @@ const Login = () => {
     }
 
     setLoading(true);
-    console.log("Login submitted:", formData);
 
     try {
       const res = await api.post("/auth/login", {
@@ -57,11 +56,12 @@ const Login = () => {
         password: formData.password,
       });
       toast.success(res.data.message);
+      sessionStorage.removeItem("cravingRestaurant");
+      sessionStorage.removeItem("RestaurantOpen");
+      sessionStorage.removeItem("cravingRider");
+      sessionStorage.removeItem("RiderAvailable");
       sessionStorage.setItem("cravingUser", JSON.stringify(res.data.data));
       setUser(res.data.data);
-      setIsLogin(true);
-      //console.log(res.data.data.userType);
-      setRole(res.data.data.userType);
 
       res.data.data.userType === "restaurant" &&
         navigate("/restaurant-dashboard");
