@@ -1,4 +1,6 @@
+import mongoose from "mongoose";
 import Restaurant from "../models/restaurant.model.js";
+import Order from "../models/order.model.js";
 import {
   uploadMultipleImages,
   deleteMultipleImages,
@@ -6,6 +8,62 @@ import {
   deleteSingleImage,
 } from "../utils/image.service.js";
 import Menu from "../models/menu.model.js";
+
+const ORDER_STATUSES = [
+  "pending",
+  "accepted",
+  "preparing",
+  "ready",
+  "pickedUp",
+  "onTheWay",
+  "outForDelivery",
+  "undeliverable",
+  "delivered",
+  "cancelled",
+  "failed",
+  "rejected",
+];
+
+const RESTAURANT_ALLOWED_ORDER_STATUSES = [
+  "accepted",
+  "preparing",
+  "ready",
+  "pickedUp",
+  "rejected",
+];
+
+const RESTAURANT_STATUS_NOTES = {
+  accepted: "Order accepted by restaurant",
+  preparing: "Restaurant started preparing the order",
+  ready: "Order is ready for rider pickup",
+  pickedUp: "Parcel handed over to rider by restaurant",
+  rejected: "Order rejected by restaurant",
+};
+
+const enrichOrdersWithMenuItems = (orders, menuDoc) => {
+  const itemLookup = new Map();
+  if (menuDoc?.menuItems) {
+    for (const mi of menuDoc.menuItems) {
+      itemLookup.set(mi._id.toString(), {
+        itemName: mi.itemName,
+        price: mi.price,
+      });
+    }
+  }
+
+  return orders.map((order) => {
+    const obj = order.toObject ? order.toObject() : order;
+    obj.orderItems = (obj.orderItems || []).map((entry) => {
+      const meta = itemLookup.get(entry.itemId?.toString());
+      return {
+        ...entry,
+        itemName: meta?.itemName || "Menu Item",
+        price: meta?.price ?? null,
+      };
+    });
+    return obj;
+  });
+};
 
 export const RestaurantGetData = async (req, res, next) => {
   try {
@@ -197,7 +255,7 @@ export const RestaurantUpdateInfo = async (req, res, next) => {
     }
   } catch (error) {
     console.log(error.message);
-    next();
+    next(error);
   }
 };
 
@@ -406,9 +464,10 @@ export const RestaurantMenuItems = async (req, res, next) => {
       managerId: currentUser._id,
     });
     if (!existingRestaurant) {
-      const error = new Error("Restaurant Not Found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(200).json({
+        message: "Complete your restaurant profile to add menu items",
+        data: [],
+      });
     }
 
     const existingMenuItem = await Menu.findOne({
@@ -416,9 +475,10 @@ export const RestaurantMenuItems = async (req, res, next) => {
     });
 
     if (!existingMenuItem) {
-      const error = new Error("Menu Items Not Found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(200).json({
+        message: "No menu items added yet",
+        data: [],
+      });
     }
 
     // console.log("Existing Menu Items:", existingMenuItem.menuItems);
@@ -433,7 +493,7 @@ export const RestaurantMenuItems = async (req, res, next) => {
     });
   } catch (error) {
     console.log(error.message);
-    next();
+    next(error);
   }
 };
 
@@ -506,7 +566,9 @@ export const RestaurantUpdateMenuItem = async (req, res, next) => {
     if (isNew !== undefined) menuItem.isNew = isNew;
 
     if (itemImageFromFE) {
-      await deleteSingleImage(menuItem.image);
+      if (menuItem.image?.publicId) {
+        await deleteSingleImage(menuItem.image);
+      }
       const updatedImage = await uploadSingleImage(
         itemImageFromFE,
         `restaurant/${currentUser.phone}/menuItems`,
@@ -616,6 +678,41 @@ export const RestaurantDeleteMenuItem = async (req, res, next) => {
 
     return res.status(200).json({
       message: "Menu item deleted successfully",
+      data: menuItem,
+    });
+  } catch (error) {
+    console.log(error.message);
+    next(error);
+  }
+};
+
+export const RestaurantDeleteMenuItemImage = async (req, res, next) => {
+  try {
+    const currentUser = req.user;
+    const { itemId } = req.params;
+
+    const context = await getMenuContext(currentUser, itemId, next);
+    if (!context) return;
+
+    const { existingMenu, menuItem } = context;
+
+    if (!menuItem.image?.url && !menuItem.image?.publicId) {
+      const error = new Error("No image found for this menu item");
+      error.statusCode = 404;
+      return next(error);
+    }
+
+    if (menuItem.image?.publicId) {
+      await deleteSingleImage(menuItem.image);
+    }
+
+    menuItem.image = undefined;
+
+    existingMenu.markModified("menuItems");
+    await existingMenu.save();
+
+    return res.status(200).json({
+      message: "Menu item image deleted successfully",
       data: menuItem,
     });
   } catch (error) {
@@ -816,6 +913,242 @@ export const RestaurantUpdateRestaurantImages = async (req, res, next) => {
     });
   } catch (error) {
     console.log(error.message);
+    next(error);
+  }
+};
+
+export const RestaurantGetDashboardStats = async (req, res, next) => {
+  try {
+    const existingRestaurant = await Restaurant.findOne({
+      managerId: req.user._id,
+    });
+
+    if (!existingRestaurant) {
+      return res.status(200).json({
+        message: "Complete your restaurant profile to view dashboard stats",
+        data: {
+          totalOrders: 0,
+          pendingOrders: 0,
+          preparingOrders: 0,
+          readyOrders: 0,
+          deliveredOrders: 0,
+          totalRevenue: 0,
+          isOpen: false,
+          averageRating: 0,
+          recentOrders: [],
+        },
+      });
+    }
+
+    const [orders, menuDoc] = await Promise.all([
+      Order.find({ restaurantId: existingRestaurant._id })
+        .sort({ createdAt: -1 })
+        .populate({
+          path: "customerId",
+          select: "customerId",
+          populate: { path: "customerId", select: "fullName phone email" },
+        }),
+      Menu.findOne({ restaurantId: existingRestaurant._id }),
+    ]);
+
+    const totalOrders = orders.length;
+    const pendingOrders = orders.filter(
+      (o) => o.orderStatus === "pending",
+    ).length;
+    const preparingOrders = orders.filter((o) =>
+      ["accepted", "preparing"].includes(o.orderStatus),
+    ).length;
+    const readyOrders = orders.filter((o) => o.orderStatus === "ready").length;
+    const deliveredOrders = orders.filter(
+      (o) => o.orderStatus === "delivered",
+    ).length;
+    const totalRevenue = orders
+      .filter((o) => !["cancelled", "failed", "rejected"].includes(o.orderStatus))
+      .reduce((sum, o) => sum + (o.billDetails?.totalAmount || 0), 0);
+
+    const ratedOrders = orders.filter((o) => o.restaurantRating?.rating);
+    const totalReviews = ratedOrders.length;
+    const recentReviews = ratedOrders
+      .sort(
+        (a, b) =>
+          new Date(b.restaurantRating?.submittedAt || b.updatedAt) -
+          new Date(a.restaurantRating?.submittedAt || a.updatedAt),
+      )
+      .slice(0, 5)
+      .map((o) => ({
+        orderId: o._id,
+        customerName: o.customerId?.customerId?.fullName || "Customer",
+        rating: o.restaurantRating.rating,
+        feedback: o.restaurantRating.feedback || "",
+        submittedAt: o.restaurantRating.submittedAt || o.updatedAt,
+      }));
+
+    const recentOrders = enrichOrdersWithMenuItems(orders.slice(0, 5), menuDoc);
+
+    return res.status(200).json({
+      message: "Restaurant dashboard stats fetched successfully",
+      data: {
+        totalOrders,
+        pendingOrders,
+        preparingOrders,
+        readyOrders,
+        deliveredOrders,
+        totalRevenue,
+        isOpen: Boolean(existingRestaurant.isOpen),
+        averageRating: existingRestaurant.averageRating || 0,
+        totalReviews,
+        recentReviews,
+        recentOrders,
+      },
+    });
+  } catch (error) {
+    console.log("RestaurantGetDashboardStats error:", error.message);
+    next(error);
+  }
+};
+
+export const RestaurantGetOrders = async (req, res, next) => {
+  try {
+    const existingRestaurant = await Restaurant.findOne({
+      managerId: req.user._id,
+    });
+
+    if (!existingRestaurant) {
+      return res.status(200).json({
+        message: "Complete your restaurant profile to view orders",
+        data: [],
+      });
+    }
+
+    const { status } = req.query;
+    const filter = { restaurantId: existingRestaurant._id };
+
+    if (status && status !== "all") {
+      if (!ORDER_STATUSES.includes(status)) {
+        const error = new Error("Invalid order status filter");
+        error.statusCode = 400;
+        return next(error);
+      }
+      filter.orderStatus = status;
+    }
+
+    const [orders, menuDoc] = await Promise.all([
+      Order.find(filter)
+        .sort({ createdAt: -1 })
+        .populate({
+          path: "customerId",
+          select: "customerId",
+          populate: { path: "customerId", select: "fullName phone email" },
+        })
+        .populate({
+          path: "riderId",
+          select: "riderId vehicleDetails",
+          populate: { path: "riderId", select: "fullName phone" },
+        }),
+      Menu.findOne({ restaurantId: existingRestaurant._id }),
+    ]);
+
+    return res.status(200).json({
+      message: "Restaurant orders fetched successfully",
+      data: enrichOrdersWithMenuItems(orders, menuDoc),
+    });
+  } catch (error) {
+    console.log("RestaurantGetOrders error:", error.message);
+    next(error);
+  }
+};
+
+export const RestaurantUpdateOrderStatus = async (req, res, next) => {
+  try {
+    const { orderId } = req.params;
+    const { orderStatus } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      const error = new Error("Invalid order ID");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    if (!RESTAURANT_ALLOWED_ORDER_STATUSES.includes(orderStatus)) {
+      const error = new Error("Invalid order status update for restaurant");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    const existingRestaurant = await Restaurant.findOne({
+      managerId: req.user._id,
+    });
+    if (!existingRestaurant) {
+      const error = new Error("Restaurant not found");
+      error.statusCode = 404;
+      return next(error);
+    }
+
+    const order = await Order.findOne({
+      _id: orderId,
+      restaurantId: existingRestaurant._id,
+    });
+
+    if (!order) {
+      const error = new Error("Order not found for this restaurant");
+      error.statusCode = 404;
+      return next(error);
+    }
+
+    if (orderStatus === "pickedUp") {
+      if (order.orderStatus !== "ready") {
+        const error = new Error(
+          "Mark the order as 'ready' before handing over to the rider",
+        );
+        error.statusCode = 400;
+        return next(error);
+      }
+      if (!order.riderId) {
+        const error = new Error(
+          "No rider has accepted this order yet. Wait for a rider before handover",
+        );
+        error.statusCode = 400;
+        return next(error);
+      }
+      order.handedOverToRiderAt = new Date();
+    }
+
+    order.orderStatus = orderStatus;
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({
+      status: orderStatus,
+      note: RESTAURANT_STATUS_NOTES[orderStatus] || "",
+      updatedBy: "restaurant",
+      timestamp: new Date(),
+    });
+
+    await order.save();
+
+    await order.populate([
+      {
+        path: "customerId",
+        select: "customerId",
+        populate: { path: "customerId", select: "fullName phone email" },
+      },
+      {
+        path: "riderId",
+        select: "riderId vehicleDetails",
+        populate: { path: "riderId", select: "fullName phone" },
+      },
+    ]);
+
+    const menuDoc = await Menu.findOne({ restaurantId: existingRestaurant._id });
+    const [enrichedOrder] = enrichOrdersWithMenuItems([order], menuDoc);
+
+    return res.status(200).json({
+      message:
+        orderStatus === "pickedUp"
+          ? "Parcel handed over to rider successfully!"
+          : `Order marked as '${orderStatus}'`,
+      data: enrichedOrder,
+    });
+  } catch (error) {
+    console.log("RestaurantUpdateOrderStatus error:", error.message);
     next(error);
   }
 };

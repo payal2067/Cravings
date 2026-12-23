@@ -47,10 +47,48 @@ const OrderSchema = mongoose.Schema(
       ],
       default: "pending",
     },
+    riderAcceptedAt: {
+      type: Date,
+    },
+    handedOverToRiderAt: {
+      type: Date,
+    },
+    deliveredAt: {
+      type: Date,
+    },
+    statusHistory: {
+      type: [
+        {
+          status: { type: String, required: true },
+          note: { type: String, default: "" },
+          updatedBy: {
+            type: String,
+            enum: ["customer", "restaurant", "rider", "admin", "system"],
+            default: "system",
+          },
+          timestamp: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     rating: {
       type: Number,
       min: 1,
       max: 5,
+    },
+    restaurantRating: {
+      type: {
+        rating: { type: Number, min: 1, max: 5 },
+        feedback: { type: String, trim: true, maxlength: 500, default: "" },
+        submittedAt: { type: Date },
+      },
+    },
+    riderRating: {
+      type: {
+        rating: { type: Number, min: 1, max: 5 },
+        feedback: { type: String, trim: true, maxlength: 500, default: "" },
+        submittedAt: { type: Date },
+      },
     },
     billDetails: {
       type: {
@@ -87,18 +125,48 @@ const OrderSchema = mongoose.Schema(
       type: {
         paymentMethod: {
           type: String,
-          enum: ["card", "upi"],
-          default: "true",
+          enum: ["card", "upi", "cod"],
+          default: "cod",
         },
         paymentStatus: {
           type: String,
           enum: ["pending", "completed", "failed"],
           default: "pending",
         },
+        razorpayOrderId: {
+          type: String,
+        },
+        razorpayPaymentId: {
+          type: String,
+        },
+        razorpaySignature: {
+          type: String,
+        },
+        paidAt: {
+          type: Date,
+        },
       },
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret) => {
+        if (ret.paymentDetails) {
+          delete ret.paymentDetails.razorpaySignature;
+        }
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc, ret) => {
+        if (ret.paymentDetails) {
+          delete ret.paymentDetails.razorpaySignature;
+        }
+        return ret;
+      },
+    },
+  },
 );
 const Order = mongoose.model("order", OrderSchema);
 

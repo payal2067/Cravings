@@ -1,35 +1,78 @@
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import { ROLE_COOKIE_MAP } from "../utils/auth.service.js";
+
+const verifyTokenAndLoadUser = async (token, next) => {
+  if (!token) {
+    const error = new Error("Session Expired");
+    error.statusCode = 401;
+    next(error);
+    return null;
+  }
+
+  let decode;
+  try {
+    decode = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    const error = new Error("Session Expired");
+    error.statusCode = 401;
+    next(error);
+    return null;
+  }
+
+  if (!decode?.id) {
+    const error = new Error("Session Expired");
+    error.statusCode = 401;
+    next(error);
+    return null;
+  }
+
+  const verifiedUser = await User.findById(decode.id);
+  if (!verifiedUser) {
+    const error = new Error("Session Expired");
+    error.statusCode = 401;
+    next(error);
+    return null;
+  }
+
+  return verifiedUser;
+};
 
 export const AuthProtect = async (req, res, next) => {
   try {
-    const token = req.cookies.Oreo;
-    if (!token) {
+    const requestedRole = String(
+      req.headers["x-user-role"] || req.query.role || "",
+    )
+      .trim()
+      .toLowerCase();
+
+    let token = null;
+    if (ROLE_COOKIE_MAP[requestedRole]) {
+      token = req.cookies[ROLE_COOKIE_MAP[requestedRole]];
+      if (!token && req.cookies.Oreo) {
+        token = req.cookies.Oreo;
+      }
+    } else {
+      token =
+        req.cookies.Oreo ||
+        req.cookies.Oreo_customer ||
+        req.cookies.Oreo_restaurant ||
+        req.cookies.Oreo_rider ||
+        req.cookies.Oreo_admin;
+    }
+
+    const verifiedUser = await verifyTokenAndLoadUser(token, next);
+    if (!verifiedUser) return;
+
+    if (
+      ROLE_COOKIE_MAP[requestedRole] &&
+      verifiedUser.userType !== requestedRole
+    ) {
       const error = new Error("Session Expired");
       error.statusCode = 401;
       return next(error);
     }
 
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // Send the verified user to the Controller for further processing
     req.user = verifiedUser;
     next();
   } catch (error) {
@@ -41,32 +84,9 @@ export const AuthProtect = async (req, res, next) => {
 export const OTPAuthProtect = async (req, res, next) => {
   try {
     const token = req.cookies.kitkat;
-    if (!token) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
+    const verifiedUser = await verifyTokenAndLoadUser(token, next);
+    if (!verifiedUser) return;
 
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // Send the verified user to the Controller for further processing
     req.user = verifiedUser;
     next();
   } catch (error) {
@@ -75,41 +95,21 @@ export const OTPAuthProtect = async (req, res, next) => {
   }
 };
 
-export const RestaurantAuthProtect = async (req, res, next) => {
+const createRoleAuthProtect = (expectedRole) => async (req, res, next) => {
   try {
-    const token = req.cookies.Oreo;
-    if (!token) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
+    const roleCookieName = ROLE_COOKIE_MAP[expectedRole];
+    const token = req.cookies[roleCookieName] || req.cookies.Oreo;
+    const verifiedUser = await verifyTokenAndLoadUser(token, next);
+    if (!verifiedUser) return;
 
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    if (verifiedUser.userType !== "restaurant") {
-      const error = new Error("Unauthorized Access");
+    if (verifiedUser.userType !== expectedRole) {
+      const error = new Error(
+        `Access denied: active session is '${verifiedUser.userType}'. Please log in as '${expectedRole}'.`,
+      );
       error.statusCode = 403;
       return next(error);
     }
 
-    // Send the verified user to the Controller for further processing
     req.user = verifiedUser;
     next();
   } catch (error) {
@@ -118,134 +118,7 @@ export const RestaurantAuthProtect = async (req, res, next) => {
   }
 };
 
-
-export const CustomerAuthProtect = async (req, res, next) => {
-  try {
-    const token = req.cookies.Oreo;
-    if (!token) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    if (verifiedUser.userType !== "customer") {
-      const error = new Error("Unauthorized Access");
-      error.statusCode = 403;
-      return next(error);
-    }
-
-    // Send the verified user to the Controller for further processing
-    req.user = verifiedUser;
-    next();
-  } catch (error) {
-    console.log(error.message);
-    next(error);
-  }
-};
-
-
-export const AdminAuthProtect = async (req, res, next) => {
-  try {
-    const token = req.cookies.Oreo;
-    if (!token) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    if (verifiedUser.userType !== "customer") {
-      const error = new Error("Unauthorized Access");
-      error.statusCode = 403;
-      return next(error);
-    }
-
-    // Send the verified user to the Controller for further processing
-    req.user = verifiedUser;
-    next();
-  } catch (error) {
-    console.log(error.message);
-    next(error);
-  }
-};
-
-
-export const RiderAuthProtect = async (req, res, next) => {
-  try {
-    const token = req.cookies.Oreo;
-    if (!token) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Token From MiddleWare : ", token);
-
-    const decode = await jwt.verify(token, process.env.JWT_SECRET);
-    if (!decode) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    // console.log("Decode:", decode);
-
-    const verifiedUser = await User.findById(decode.id);
-    // console.log("VerifiedUser:", verifiedUser);
-    if (!verifiedUser) {
-      const error = new Error("Session Expired");
-      error.statusCode = 401;
-      return next(error);
-    }
-
-    if (verifiedUser.userType !== "customer") {
-      const error = new Error("Unauthorized Access");
-      error.statusCode = 403;
-      return next(error);
-    }
-
-    // Send the verified user to the Controller for further processing
-    req.user = verifiedUser;
-    next();
-  } catch (error) {
-    console.log(error.message);
-    next(error);
-  }
-};
+export const RestaurantAuthProtect = createRoleAuthProtect("restaurant");
+export const CustomerAuthProtect = createRoleAuthProtect("customer");
+export const AdminAuthProtect = createRoleAuthProtect("admin");
+export const RiderAuthProtect = createRoleAuthProtect("rider");

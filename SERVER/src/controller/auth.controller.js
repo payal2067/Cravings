@@ -1,31 +1,27 @@
 import User from "../models/user.model.js";
 import bcrypt from "bcrypt";
-import { genToken } from "../utils/auth.service.js";
 import OTP from "../models/otp.model.js";
-import { genOTPToken } from "../utils/auth.service.js";
+import {
+  genToken,
+  genOTPToken,
+  ROLE_COOKIE_MAP,
+  AUTH_COOKIE_OPTIONS,
+} from "../utils/auth.service.js";
 import { sendOTPEmail } from "../utils/email.service.js";
 
 
 export const RegisterUser = async (req, res, next) => {
   try {
-    const { fullName, email, phone, password, gender, dob, userType } =
-      req.body;
+    const { fullName, email, phone, password, userType } = req.body;
+    const normalizedEmail = email?.trim().toLowerCase();
 
-    if (
-      !fullName ||
-      !email ||
-      !phone ||
-      !password ||
-      !gender ||
-      !dob ||
-      !userType
-    ) {
+    if (!fullName || !normalizedEmail || !phone || !password || !userType) {
       const error = new Error("All fields Required");
       error.statusCode = 400;
       return next(error);
     }
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       const error = new Error("Email already Registered");
       error.statusCode = 400;
@@ -44,11 +40,9 @@ export const RegisterUser = async (req, res, next) => {
 
     const newUser = await User.create({
       fullName,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       phone,
-      gender,
-      dob,
       photo,
       userType,
     });
@@ -63,14 +57,15 @@ export const RegisterUser = async (req, res, next) => {
 export const LoginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       const error = new Error("All fields Required");
       error.statusCode = 400;
       return next(error);
     }
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (!existingUser) {
       const error = new Error("Email not Registered");
       error.statusCode = 404;
@@ -86,9 +81,12 @@ export const LoginUser = async (req, res, next) => {
 
     await genToken(existingUser, res);
 
+    const safeUser = existingUser.toObject();
+    delete safeUser.password;
+
     res.status(200).json({
       message: "Welcome Back",
-      data: existingUser,
+      data: safeUser,
     });
   } catch (error) {
     console.log(error.message);
@@ -98,9 +96,37 @@ export const LoginUser = async (req, res, next) => {
 
 export const LogoutUser = async (req, res, next) => {
   try {
-    res.clearCookie("Oreo", { maxAge: 0 });
+    const requestedRole = String(
+      req.headers["x-user-role"] || req.query.role || "",
+    )
+      .trim()
+      .toLowerCase();
 
-    res.status(200).json({ message: "Logout Sucessfully" });
+    if (ROLE_COOKIE_MAP[requestedRole]) {
+      res.clearCookie(ROLE_COOKIE_MAP[requestedRole], AUTH_COOKIE_OPTIONS);
+    } else {
+      Object.values(ROLE_COOKIE_MAP).forEach((cookieName) => {
+        res.clearCookie(cookieName, AUTH_COOKIE_OPTIONS);
+      });
+      res.clearCookie("Oreo", AUTH_COOKIE_OPTIONS);
+    }
+
+    res.status(200).json({ message: "Logout Successfully" });
+  } catch (error) {
+    console.log(error.message);
+    next(error);
+  }
+};
+
+export const GetCurrentUser = async (req, res, next) => {
+  try {
+    const currentUser = req.user.toObject ? req.user.toObject() : req.user;
+    delete currentUser.password;
+
+    return res.status(200).json({
+      message: "Current user fetched successfully",
+      data: currentUser,
+    });
   } catch (error) {
     console.log(error.message);
     next(error);
@@ -110,12 +136,13 @@ export const LogoutUser = async (req, res, next) => {
 export const SendOtp = async (req, res, next) => {
   try {
     const { email } = req.body;
-    if (!email) {
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!normalizedEmail) {
       const error = new Error("Email is required");
       error.statusCode = 400;
       return next(error);
     }
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (!existingUser) {
       const error = new Error("Email not registered");
       error.statusCode = 404;
@@ -129,17 +156,17 @@ export const SendOtp = async (req, res, next) => {
 
     //Send OTP via Email
     const hashedOTP = await bcrypt.hash(newOTP, 10);
-    const existingOTP = await OTP.findOne({ email });
+    const existingOTP = await OTP.findOne({ email: normalizedEmail });
     if (existingOTP) {
       await existingOTP.deleteOne();
     }
     const saveOTP = await OTP.create({
-      email,
+      email: normalizedEmail,
       otp: hashedOTP,
     });
-    await sendOTPEmail(email, newOTP);
+    await sendOTPEmail(normalizedEmail, newOTP);
 
-    res.status(200).json({ message: `OTP sent on '${email}'` });
+    res.status(200).json({ message: `OTP sent on '${normalizedEmail}'` });
   } catch (error) {
     console.log(error.message);
     next(error);
@@ -149,30 +176,45 @@ export const SendOtp = async (req, res, next) => {
 export const verifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
+    const normalizedEmail = email?.trim().toLowerCase();
+    const normalizedOtp = String(otp ?? "").trim();
 
-    if (!email) {
+    if (!normalizedEmail) {
       const error = new Error("Email is required");
       error.statusCode = 400;
       return next(error);
     }
 
-    const existingOTP = await OTP.findOne({ email });
+    if (!normalizedOtp) {
+      const error = new Error("OTP is required");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    const existingOTP = await OTP.findOne({ email: normalizedEmail });
     if (!existingOTP) {
-      const error = new Error("OTP Expired");
+      const error = new Error("OTP not found or expired. Please request a new OTP.");
       error.statusCode = 401;
       return next(error);
     }
 
-    const isVerified = await bcrypt.compare(otp, existingOTP.otp);
+    if (existingOTP.expiresAt && existingOTP.expiresAt < new Date()) {
+      await existingOTP.deleteOne();
+      const error = new Error("OTP expired. Please request a new OTP.");
+      error.statusCode = 401;
+      return next(error);
+    }
+
+    const isVerified = await bcrypt.compare(normalizedOtp, existingOTP.otp);
     if (!isVerified) {
-      const error = new Error("OTP Expired");
+      const error = new Error("Invalid OTP");
       error.statusCode = 401;
       return next(error);
     }
 
     await existingOTP.deleteOne();
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (!existingUser) {
       const error = new Error("Email not registered");
       error.statusCode = 404;

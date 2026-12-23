@@ -53,6 +53,20 @@ const RiderSchema = mongoose.Schema(
         lon: { type: String },
       },
     },
+    coverImage: {
+      type: {
+        url: { type: String, required: true },
+        publicId: { type: String, required: true },
+      },
+    },
+    riderImage: {
+      type: [
+        {
+          url: { type: String, required: true },
+          publicId: { type: String, required: true },
+        },
+      ],
+    },
   },
   { timestamps: true },
 );

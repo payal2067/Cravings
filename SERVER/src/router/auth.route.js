@@ -3,20 +3,23 @@ import {
   LoginUser,
   LogoutUser,
   RegisterUser,
+  GetCurrentUser,
   SendOtp,
   verifyOtp,
   ResetPassword,
 } from "../controller/auth.controller.js";
-import { OTPAuthProtect } from "../middlewares/auth.middleware.js";
+import { AuthProtect, OTPAuthProtect } from "../middlewares/auth.middleware.js";
+import { authLimiter, otpLimiter } from "../middlewares/security.middleware.js";
 
 const router = express.Router();
 
-router.post("/login", LoginUser);
-router.post("/register", RegisterUser);
+router.post("/login", authLimiter, LoginUser);
+router.post("/register", authLimiter, RegisterUser);
 router.get("/logout", LogoutUser);
+router.get("/me", AuthProtect, GetCurrentUser);
 
-router.post("/send-otp", SendOtp);
-router.post("/verify-otp", verifyOtp);
-router.post("/reset-password", OTPAuthProtect, ResetPassword);
+router.post("/send-otp", otpLimiter, SendOtp);
+router.post("/verify-otp", otpLimiter, verifyOtp);
+router.post("/reset-password", authLimiter, OTPAuthProtect, ResetPassword);
 
 export default router;

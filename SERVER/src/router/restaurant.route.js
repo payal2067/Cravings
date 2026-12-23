@@ -12,11 +12,15 @@ import {
   RestaurantUpdateMenuItemStatus,
   RestaurantToggleMenuItemControl,
   RestaurantDeleteMenuItem,
+  RestaurantDeleteMenuItemImage,
   RestaurantUpdateAddress,
   RestaurantUpdateBankingDocuments,
   RestaurantUpdateSocialMediaLinks,
   RestaurantUpdateCoverPhoto,
   RestaurantUpdateRestaurantImages,
+  RestaurantGetDashboardStats,
+  RestaurantGetOrders,
+  RestaurantUpdateOrderStatus,
 } from "../controller/restaurant.controller.js";
 import { RestaurantAuthProtect } from "../middlewares/auth.middleware.js";
 
@@ -87,6 +91,12 @@ router.delete(
   RestaurantDeleteMenuItem,
 );
 
+router.delete(
+  "/menu-item/:itemId/image",
+  RestaurantAuthProtect,
+  RestaurantDeleteMenuItemImage,
+);
+
 // Core Details Routes
 
 router.put("/update-address", RestaurantAuthProtect, RestaurantUpdateAddress);
@@ -115,6 +125,19 @@ router.put(
   RestaurantAuthProtect,
   upload.array("restaurantImages", 8),
   RestaurantUpdateRestaurantImages,
+);
+
+// Order & Overview Routes
+router.get(
+  "/dashboard-stats",
+  RestaurantAuthProtect,
+  RestaurantGetDashboardStats,
+);
+router.get("/orders", RestaurantAuthProtect, RestaurantGetOrders);
+router.patch(
+  "/orders/:orderId/status",
+  RestaurantAuthProtect,
+  RestaurantUpdateOrderStatus,
 );
 
 export default router;

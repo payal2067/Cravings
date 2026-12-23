@@ -18,7 +18,7 @@ export const EditUserProfile = async (req, res, next) => {
 
     const existingUser = await User.findOne({ email });
     if (!existingUser) {
-      const error = new Error("Email not registred");
+      const error = new Error("Email not registered");
       error.statusCode = 404;
       return next(error);
     }
@@ -48,13 +48,15 @@ export const EditUserProfile = async (req, res, next) => {
 
     await existingUser.save();
 
+    const safeUser = existingUser.toObject();
+    delete safeUser.password;
+
     res
       .status(200)
-
-      .json({ message: "User Updated Sucessfully", data: existingUser });
+      .json({ message: "User Updated Successfully", data: safeUser });
   } catch (error) {
     console.log(error.message);
-    next();
+    next(error);
   }
 };
 
@@ -71,7 +73,7 @@ export const UpdateUserPassword = async (req, res, next) => {
     // User Already Verified By Auth Protect Middleware
     // const existingUser = await User.findOne({ email });
     // if (!existingUser) {
-    //   const error = new Error("Email not registred");
+    //   const error = new Error("Email not registered");
     //   error.statusCode = 404;
     //   return next(error);
     // }
@@ -99,6 +101,6 @@ export const UpdateUserPassword = async (req, res, next) => {
     res.status(200).json({ message: "Password updated successfully" });
   } catch (error) {
     console.log(error.message);
-    next();
+    next(error);
   }
 };

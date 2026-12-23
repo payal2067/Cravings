@@ -2,21 +2,31 @@ import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 dotenv.config();
 
-const sendEmail = async (to, subject, message) => {
+const sendEmail = async (to, subject, message, headers = {}) => {
   try {
+    const gmailUser = process.env.GMAIL_USER || process.env.GMAIL_USERNAME;
+    const gmailPass = process.env.GMAIL_PASS || process.env.GMAIL_PASSCODE;
+
+    if (!gmailUser || !gmailPass) {
+      throw new Error(
+        "Gmail credentials missing: set GMAIL_USER and GMAIL_PASS in .env"
+      );
+    }
+
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
-        user: process.env.GMAIL_USERNAME,
-        pass: process.env.GMAIL_PASSCODE,
+        user: gmailUser,
+        pass: gmailPass,
       },
     });
 
     const mailOption = {
-      from: process.env.GMAIL_USERNAME,
+      from: gmailUser,
       to,
       subject,
       html: message,
+      headers,
     };
 
     const res = await transporter.sendMail(mailOption);
@@ -27,11 +37,3 @@ const sendEmail = async (to, subject, message) => {
   }
 };
 export default sendEmail;
-
-
-// sendEmail(
-//   "psanodiya810@gmail.com",
-//   "test Email",
-//   `<h1 style='color:blue;'>Test Message</h1>
-//   <p style='color:red;'>Batch 6</p>`,
-// );

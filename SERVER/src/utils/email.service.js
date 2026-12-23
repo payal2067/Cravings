@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
+import crypto from "node:crypto";
 import sendEmail from "../config/email.config.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -16,7 +17,18 @@ const logoDataUrl = `data:image/png;base64,${logoBase64}`;
 
 export const sendOTPEmail = async (email, newOTP) => {
   try {
-    const subject = "Your OTP from Cravings";
+    const timestamp = new Date().toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
+    const entityRefId = crypto.randomUUID();
+    const refCode = entityRefId.slice(0, 6).toUpperCase();
+    const subject = `Your OTP from Cravings | ${timestamp} (#${refCode})`;
 
     const message = `
         <!DOCTYPE html>
@@ -89,6 +101,10 @@ export const sendOTPEmail = async (email, newOTP) => {
                             <p style="margin:0 0 18px;color:#555555;font-size:16px;line-height:28px;">
                                 This OTP is valid for
                                 <strong>5 minutes</strong>.
+                                <br />
+                                <span style="font-size:13px;color:#777777;">
+                                    Requested at: ${timestamp} IST (Ref: #${refCode})
+                                </span>
                             </p>
 
                             <p style="margin:0 0 18px;color:#555555;font-size:16px;line-height:28px;">
@@ -145,7 +161,9 @@ export const sendOTPEmail = async (email, newOTP) => {
 </html>
         `;
 
-    await sendEmail(email, subject, message);
+    await sendEmail(email, subject, message, {
+      "X-Entity-Ref-ID": entityRefId,
+    });
   } catch (error) {
     console.log(error.message);
     throw error;
