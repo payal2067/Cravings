@@ -1,0 +1,42 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "ignorePaths": [
+    "node_modules/**",
+    ".env",
+    ".env.*",
+    "package-lock.json"
+  ],
+  "words": [
+    "adhar",
+    "bcrypt",
+    "cellspacing",
+    "cloudinary",
+    "Cravings",
+    "dotenv",
+    "fssai",
+    "gmail",
+    "ifsc",
+    "jain",
+    "jsonwebtoken",
+    "kitkat",
+    "Kolkata",
+    "maxlength",
+    "mongodb",
+    "mongoose",
+    "multer",
+    "nodemailer",
+    "nodemon",
+    "Oreo",
+    "paise",
+    "Payal",
+    "publicId",
+    "razorpay",
+    "resturant",
+    "sanodiya",
+    "seeders",
+    "subdocument",
+    "undeliverable",
+    "upi"
+  ]
+}
